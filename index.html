@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>오늘의 리더보드</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            /* 배경 이미지를 외부 링크로 설정합니다. */
+            /* background-image: url('https://upload.wikimedia.org/wikipedia/commons/thumb/4/40/National_Science_Museum_2021.jpg/1200px-National_Science_Museum_2021.jpg'); */
+            
+            /* 하늘색 톤 그라데이션 배경 적용: 아래에서 위로 연해지는 방향 (to top) */
+            /* #4FC3F7 (중간 하늘색)에서 시작하여 #E0F7FA (밝은 하늘색/흰색)으로 끝남 */
+            background: linear-gradient(to top, #4FC3F7 0%, #E0F7FA 100%); 
+            
+            background-size: cover; 
+            background-position: center; 
+            background-attachment: fixed; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 2rem;
+        }
+        .leaderboard-container {
+            width: 70%; 
+            max-width: 800px; 
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+            align-items: center;
+            text-align: center;
+        }
+        .leaderboard-box, .input-box {
+            width: 100%; 
+            background-color: #ffffff;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 25px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            padding: 2.5rem;
+        }
+        
+        /* 새로운 애니메이션 정의 */
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .animate-in {
+            animation: fadeInUp 0.5s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+
+    <div class="leaderboard-container">
+        <h1 class="text-4xl font-bold text-gray-800">메이커 운동회🏅</h1>
+        
+        <!-- 리더보드 박스 -->
+        <div class="leaderboard-box">
+            <h2 class="text-3xl font-extrabold text-blue-600 mb-4">🎉오늘의 TOP 3🎉</h2>
+            <ul id="leaderboard-list" class="space-y-3 text-lg text-gray-600">
+                <!-- JavaScript를 통해 순위가 여기에 동적으로 추가됩니다. -->
+            </ul>
+        </div>
+
+        <!-- 기록 입력 박스 -->
+        <div class="input-box">
+            <h2 class="text-2xl font-semibold text-gray-700 mb-4">기록 입력</h2>
+            <form id="record-form" class="flex flex-col sm:flex-row items-center justify-center gap-4">
+                <input type="text" id="nickname" placeholder="별명" required
+                       class="w-full sm:flex-1 p-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all duration-200" />
+                <input type="number" id="score" placeholder="기록 (cm)" required step="0.01"
+                       class="w-full sm:flex-1 p-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all duration-200" />
+                <button type="submit"
+                        class="w-full sm:w-auto bg-blue-600 text-white font-semibold py-3 px-6 rounded-xl shadow-lg hover:bg-blue-700 transition-colors duration-200">
+                    기록 제출
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // HTML 요소들을 JavaScript 변수로 가져옵니다.
+            const form = document.getElementById('record-form');
+            const nicknameInput = document.getElementById('nickname');
+            const scoreInput = document.getElementById('score');
+            const submitButton = form.querySelector('button[type="submit"]'); // 버튼 요소 가져오기
+            const leaderboardList = document.getElementById('leaderboard-list');
+
+            // --- 상태 변수: 현재 수정 중인 기록의 고유 타임스탬프 ---
+            let editingRecordTimestamp = null;
+
+            // 오늘의 날짜 키를 가져오는 함수
+            const getTodayDateKey = () => {
+                const today = new Date();
+                const year = today.getFullYear();
+                const month = String(today.getMonth() + 1).padStart(2, '0');
+                const day = String(today.getDate()).padStart(2, '0');
+                return `leaderboard-${year}-${month}-${day}`;
+            };
+            
+            // --- 폼 상태 초기화 함수 (제출 모드) ---
+            const resetFormState = () => {
+                editingRecordTimestamp = null;
+                nicknameInput.value = '';
+                scoreInput.value = '';
+                submitButton.textContent = '기록 제출';
+                // 버튼 스타일을 제출(파란색) 모드로 초기화
+                submitButton.className = 'w-full sm:w-auto bg-blue-600 text-white font-semibold py-3 px-6 rounded-xl shadow-lg hover:bg-blue-700 transition-colors duration-200';
+            };
+
+            // --- 수정 모드 설정 함수 ---
+            const setEditMode = (recordToEdit) => {
+                editingRecordTimestamp = recordToEdit.timestamp;
+                nicknameInput.value = recordToEdit.nickname;
+                // 소수점을 포함한 정확한 값으로 입력 필드 채우기
+                scoreInput.value = recordToEdit.score; 
+
+                submitButton.textContent = '기록 수정 완료';
+                // 버튼 스타일을 수정(녹색) 모드로 변경
+                submitButton.className = 'w-full sm:w-auto bg-green-600 text-white font-semibold py-3 px-6 rounded-xl shadow-lg hover:bg-green-700 transition-colors duration-200';
+                
+                // 입력 필드로 포커스 이동
+                scoreInput.focus();
+            };
+            
+            // --- 리더보드 데이터를 화면에 표시하는 함수 (수정 버튼 포함) ---
+            const displayLeaderboard = () => {
+                const todayKey = getTodayDateKey();
+                const records = JSON.parse(localStorage.getItem(todayKey)) || [];
+
+                // 기록(score)을 기준으로 내림차순 정렬합니다. (높은 점수가 1위)
+                records.sort((a, b) => b.score - a.score);
+
+                const top3 = records.slice(0, 3);
+                leaderboardList.innerHTML = '';
+                
+                // 항상 3개의 순위 항목을 표시합니다.
+                for (let i = 0; i < 3; i++) {
+                    const li = document.createElement('li');
+                    // 애니메이션 클래스 추가
+                    li.className = 'p-3 bg-gray-50 rounded-lg flex items-center justify-between shadow-sm animate-in';
+                    
+                    const rankSpan = document.createElement('span');
+                    rankSpan.textContent = `${i + 1}위`;
+                    rankSpan.className = 'font-bold text-gray-700 w-12 text-left';
+                    
+                    li.appendChild(rankSpan);
+
+                    if (top3[i]) {
+                        const record = top3[i];
+
+                        const nameSpan = document.createElement('span');
+                        nameSpan.textContent = record.nickname;
+                        nameSpan.className = 'flex-1 mx-2 text-left truncate';
+
+                        const scoreSpan = document.createElement('span');
+                        // 소수점 둘째 자리까지 표시 (toFixed(2))
+                        scoreSpan.textContent = `${record.score.toFixed(2)}cm`;
+                        scoreSpan.className = 'font-semibold text-blue-600 w-24 text-right';
+
+                        // --- 수정 버튼 생성 ---
+                        const editButton = document.createElement('button');
+                        editButton.textContent = '수정';
+                        editButton.className = 'ml-2 px-3 py-1 text-xs font-semibold bg-yellow-500 text-white rounded-lg shadow-md hover:bg-yellow-600 transition-colors duration-200';
+                        // 수정 버튼 클릭 시 setEditMode 호출
+                        editButton.onclick = () => setEditMode(record); 
+
+                        li.appendChild(nameSpan);
+                        li.appendChild(scoreSpan);
+                        li.appendChild(editButton);
+                        // ---------------------
+                    } else {
+                        // 기록이 없는 경우
+                        const placeholderSpan = document.createElement('span');
+                        placeholderSpan.textContent = '---';
+                        placeholderSpan.className = 'flex-1 mx-2 text-center text-gray-400';
+
+                        const emptyScoreSpan = document.createElement('span');
+                        emptyScoreSpan.textContent = '---';
+                        emptyScoreSpan.className = 'font-semibold text-gray-400 w-24 text-right';
+                        
+                        // 빈 수정 버튼 공간 확보
+                        const emptyButtonPlaceholder = document.createElement('span');
+                        emptyButtonPlaceholder.className = 'ml-2 w-[55px]'; 
+
+                        li.appendChild(placeholderSpan);
+                        li.appendChild(emptyScoreSpan);
+                        li.appendChild(emptyButtonPlaceholder);
+                    }
+                    
+                    leaderboardList.appendChild(li);
+                }
+            };
+            
+            // 폼 제출 이벤트 리스너 (추가/수정 로직 통합)
+            form.addEventListener('submit', (e) => {
+                e.preventDefault(); 
+
+                const todayKey = getTodayDateKey();
+                let records = JSON.parse(localStorage.getItem(todayKey)) || [];
+                // 입력값을 parseFloat로 변환하여 소수점까지 정확하게 저장
+                const newScore = parseFloat(scoreInput.value); 
+
+                // 유효성 검사: 숫자가 아니거나 음수일 경우 저장하지 않음
+                if (isNaN(newScore) || newScore < 0) {
+                    // 사용자에게 보이는 UI가 없으므로 콘솔에 로그만 남깁니다.
+                    console.error("유효하지 않은 기록 값입니다. 0 이상의 숫자를 입력해주세요.");
+                    return; 
+                }
+
+                if (editingRecordTimestamp !== null) {
+                    // --- 수정 (UPDATE) 모드 ---
+                    records = records.map(record => {
+                        if (record.timestamp === editingRecordTimestamp) {
+                            return {
+                                ...record,
+                                nickname: nicknameInput.value,
+                                score: newScore
+                            };
+                        }
+                        return record;
+                    });
+                } else {
+                    // --- 추가 (CREATE) 모드 ---
+                    const newRecord = {
+                        nickname: nicknameInput.value,
+                        score: newScore,
+                        timestamp: Date.now() // 고유 ID로 사용
+                    };
+                    records.push(newRecord);
+                }
+
+                // 업데이트된 기록을 저장하고 화면을 새로고침
+                localStorage.setItem(todayKey, JSON.stringify(records));
+                displayLeaderboard();
+                
+                // 폼 상태 초기화
+                resetFormState();
+            });
+
+            // --- 기록 다운로드 로직 함수 (버튼에 연결) ---
+            const performDownload = () => {
+                const todayKey = getTodayDateKey();
+                const records = JSON.parse(localStorage.getItem(todayKey)) || [];
+                
+                if (records.length === 0) {
+                    console.log('다운로드할 기록이 없습니다.');
+                    return;
+                }
+
+                // BOM(Byte Order Mark)을 포함한 CSV 헤더를 추가합니다. (한글 깨짐 방지)
+                const bom = "\uFEFF";
+                let csvContent = bom + "순위,별명,기록(cm)\n";
+
+                // 기록을 점수 기준으로 내림차순 정렬합니다.
+                records.sort((a, b) => b.score - a.score);
+
+                // CSV 데이터 행을 만듭니다.
+                records.forEach((record, index) => {
+                    // CSV 출력 시 소수점 두 자리로 통일
+                    csvContent += `${index + 1},${record.nickname},${record.score.toFixed(2)}\n`; 
+                });
+
+                // Blob 객체를 생성하고 다운로드 링크를 만듭니다.
+                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+
+                // 임시 <a> 태그를 생성하여 다운로드 실행 (모바일/크롬 호환성 확보)
+                const link = document.createElement('a');
+                link.setAttribute('href', url);
+                link.setAttribute('download', `leaderboard_${todayKey}.csv`);
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                
+                URL.revokeObjectURL(url); // 메모리 해제
+            };
+            
+            // --- 다운로드 버튼 연결 ---
+            const downloadButton = document.getElementById('downloadButton');
+            if (downloadButton) {
+                downloadButton.addEventListener('click', performDownload);
+            }
+
+            // 페이지가 로드될 때 리더보드를 한 번 표시합니다.
+            displayLeaderboard();
+        });
+    </script>
+    
+    <!-- 기록 다운로드 버튼 (오른쪽 하단에 고정 및 눈에 잘 띄지 않도록 설정) -->
+    <button id="downloadButton" title="기록 다운로드" class="fixed bottom-4 right-4 p-3 rounded-full bg-gray-300 text-gray-700 opacity-50 hover:opacity-100 transition-opacity duration-300 shadow-lg z-10">
+        <!-- 다운로드 아이콘 (SVG) -->
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+        </svg>
+    </button>
+</body>
+</html>
